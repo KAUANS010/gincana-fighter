@@ -142,7 +142,10 @@ export function AppRoutes() {
         <Route path="/ranking" element={<RankingPage />} />
         <Route path="/cadastro" element={<RegisterPage />} />
         <Route path="/login" element={<LoginPage />} />
-        <Route path="/perfil" element={<ProtectedPage />} />
+        <Route
+          path="/perfil"
+          element={<ProtectedPage onReturnToIntro={exitToIntro} />}
+        />
         <Route path="/404" element={<NotFoundPage />} />
         <Route path="*" element={<Navigate to="/404" replace />} />
       </Routes>

@@ -167,6 +167,27 @@ export async function fetchRanking() {
   return { data: data ?? [], error };
 }
 
+export async function fetchPlayerRecord(userId) {
+  if (!userId) {
+    return { data: null, error: { message: 'Usuário inválido.' } };
+  }
+
+  if (!supabase) {
+    return {
+      data: inMemoryRanking.find((record) => record.user_id === userId) ?? null,
+      error: null,
+    };
+  }
+
+  const { data, error } = await supabase
+    .from('ranking')
+    .select('score')
+    .eq('user_id', userId)
+    .maybeSingle();
+
+  return { data, error };
+}
+
 export async function submitPlayerScore({ userId, displayName, score }) {
   if (!userId || !Number.isFinite(score)) {
     return { error: { message: 'Pontuação inválida.' } };

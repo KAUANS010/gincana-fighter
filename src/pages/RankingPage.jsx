@@ -1,12 +1,21 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { fetchRanking } from '../services/supabaseService';
 import './RankingPage.css';
 
 export function RankingPage() {
+  const location = useLocation();
   const [list, setList] = useState([]);
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState('');
+  const returnTo = ['/', '/menu', '/perfil'].includes(location.state?.returnTo)
+    ? location.state.returnTo
+    : '/menu';
+  const returnLabels = {
+    '/': 'Voltar à introdução',
+    '/menu': 'Voltar ao menu',
+    '/perfil': 'Voltar ao perfil',
+  };
 
   useEffect(() => {
     const loadRanking = async () => {
@@ -61,7 +70,7 @@ export function RankingPage() {
           </>
         )}
         <div className="room-actions">
-          <Link to="/menu" className="button secondary">Voltar ao menu</Link>
+          <Link to={returnTo} className="button secondary">{returnLabels[returnTo]}</Link>
           <Link to="/login" className="text-link">Login</Link>
           <Link to="/cadastro" className="text-link">Cadastro</Link>
         </div>
