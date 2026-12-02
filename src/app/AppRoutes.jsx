@@ -1,4 +1,5 @@
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { useEffect } from 'react';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import {
   CharacterSelectPage,
   GamePage,
@@ -13,15 +14,42 @@ import { TutorialPage } from '../pages/TutorialPage';
 import { IntroPage } from '../pages/IntroPage';
 import { VersusPage } from '../pages/VersusPage';
 import { useGameFlow } from '../game/useGameFlow';
+import { useAuth } from '../context/useAuth';
 import '../pages/RoomPage.css';
 
+function AuthNotice() {
+  const { authNotice, clearAuthNotice } = useAuth();
+
+  useEffect(() => {
+    if (!authNotice) return undefined;
+
+    const timeout = window.setTimeout(clearAuthNotice, 5000);
+    return () => window.clearTimeout(timeout);
+  }, [authNotice, clearAuthNotice]);
+
+  if (!authNotice) return null;
+
+  const isError = authNotice.type === 'error';
+  return (
+    <div
+      className={`auth-notice${isError ? ' auth-notice-error' : ''}`}
+      role={isError ? 'alert' : 'status'}
+      aria-live={isError ? 'assertive' : 'polite'}
+    >
+      {authNotice.message}
+    </div>
+  );
+}
+
 export function AppRoutes() {
+  const location = useLocation();
   const {
     exitToIntro,
     finishVersus,
     fixedWinner,
     introPhase,
     returnToMenu,
+    resumeSelectionAfterAuth,
     selectionMusicRef,
     showMenu,
     startCharacterSelect,
@@ -35,6 +63,13 @@ export function AppRoutes() {
     versusMusicRef,
     videoRef,
   } = useGameFlow();
+  const resumeAfterAuth = location.state?.resumeAfterAuth === true;
+
+  useEffect(() => {
+    if (resumeAfterAuth) {
+      resumeSelectionAfterAuth(location.state.fixedWinner ?? null);
+    }
+  }, [location.key, location.state, resumeAfterAuth, resumeSelectionAfterAuth]);
 
   return (
     <main className="app">
@@ -76,7 +111,9 @@ export function AppRoutes() {
           path="/selecao"
           element={(
             <CharacterSelectPage
-              fixedWinner={fixedWinner}
+              fixedWinner={location.state?.resumeAfterAuth
+                ? location.state.fixedWinner
+                : fixedWinner}
               onBack={returnToMenu}
               onPlayersConfirmed={startVersus}
             />
@@ -109,6 +146,7 @@ export function AppRoutes() {
         <Route path="/404" element={<NotFoundPage />} />
         <Route path="*" element={<Navigate to="/404" replace />} />
       </Routes>
+      <AuthNotice />
       {(transitioningToSelection
         || transitioningToGame) && (
         <div className="tela-escura menu-transition" aria-hidden="true" />

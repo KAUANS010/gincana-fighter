@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { AuthContext } from './AuthContextValue';
 import {
   getCurrentSession,
@@ -12,49 +12,101 @@ export function AuthProvider({ children }) {
   const [session, setSession] = useState(null);
   const [profile, setProfile] = useState(null);
   const [pendingScore, setPendingScore] = useState(null);
+  const [pendingScoreError, setPendingScoreError] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [authError, setAuthError] = useState(null);
+  const [authNotice, setAuthNotice] = useState(null);
+
+  const clearAuthNotice = useCallback(() => setAuthNotice(null), []);
 
   useEffect(() => {
+    let active = true;
+
     const loadSession = async () => {
       try {
         const current = await getCurrentSession();
+        if (!active) return;
+
+        if (current?.error) {
+          setAuthError(current.error.message || 'Não foi possível verificar a sessão.');
+          return;
+        }
+
         setSession(current?.session ?? null);
         setProfile(current?.profile ?? null);
+      } catch (error) {
+        if (active) {
+          setAuthError(
+            error instanceof Error
+              ? error.message
+              : 'Não foi possível verificar a sessão.'
+          );
+        }
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     };
 
     loadSession();
+
+    return () => {
+      active = false;
+    };
   }, []);
 
-  const persistPendingScore = async (scoreValue) => {
+  const persistPendingScore = async (
+    scoreValue,
+    activeSession = session,
+    activeProfile = profile,
+  ) => {
     if (!Number.isFinite(scoreValue) || scoreValue <= 0) {
       return { saved: false, pending: false };
     }
 
-    if (!session) {
-      setPendingScore(scoreValue);
+    if (!activeSession) {
+      setPendingScore((current) => Math.max(current ?? 0, scoreValue));
+      setPendingScoreError(null);
       return { saved: false, pending: true };
     }
 
+    setPendingScoreError(null);
     const userDisplayName =
-      profile?.display_name ||
-      session.user?.user_metadata?.display_name ||
-      session.user?.email?.split('@')[0] ||
+      activeProfile?.display_name ||
+      activeSession.user?.user_metadata?.display_name ||
+      activeSession.user?.email?.split('@')[0] ||
       'Jogador';
 
-    const result = await submitPlayerScore({
-      userId: session.user.id,
-      displayName: userDisplayName,
-      score: scoreValue,
-    });
+    let result;
+    try {
+      result = await submitPlayerScore({
+        userId: activeSession.user.id,
+        displayName: userDisplayName,
+        score: scoreValue,
+      });
+    } catch (error) {
+      const message = error instanceof Error
+        ? error.message
+        : 'Não foi possível salvar sua pontuação.';
+      setPendingScore(scoreValue);
+      setPendingScoreError(message);
+      return { saved: false, pending: false, error: { message } };
+    }
 
     if (!result?.error) {
       setPendingScore(null);
+    } else {
+      setPendingScore(scoreValue);
+      setPendingScoreError(
+        result.error.message || 'Não foi possível salvar sua pontuação.'
+      );
     }
 
-    return { saved: !result?.error, pending: false, data: result };
+    return {
+      saved: !result?.error,
+      pending: false,
+      data: result,
+      error: result?.error ?? null,
+    };
   };
 
   const login = async ({ email, password }) => {
@@ -63,10 +115,22 @@ export function AuthProvider({ children }) {
     if (!result?.error && result.session) {
       setSession(result.session);
       setProfile(result.profile ?? null);
+      setAuthError(null);
 
-      if (pendingScore) {
-        await persistPendingScore(pendingScore);
-      }
+      const scoreResult = pendingScore
+        ? await persistPendingScore(pendingScore, result.session, result.profile ?? null)
+        : null;
+      setAuthNotice(scoreResult?.error
+        ? {
+          type: 'error',
+          message: 'Login realizado, mas não foi possível salvar a pontuação.',
+        }
+        : {
+          type: 'success',
+          message: scoreResult?.saved
+            ? 'Login realizado e pontuação salva.'
+            : 'Login realizado com sucesso. Você está conectado.',
+        });
     }
 
     return result;
@@ -78,20 +142,38 @@ export function AuthProvider({ children }) {
     if (!result?.error && result.session) {
       setSession(result.session);
       setProfile(result.profile ?? null);
+      setAuthError(null);
 
-      if (pendingScore) {
-        await persistPendingScore(pendingScore);
-      }
+      const scoreResult = pendingScore
+        ? await persistPendingScore(pendingScore, result.session, result.profile ?? null)
+        : null;
+      setAuthNotice(scoreResult?.error
+        ? {
+          type: 'error',
+          message: 'Conta criada, mas não foi possível salvar a pontuação.',
+        }
+        : {
+          type: 'success',
+          message: scoreResult?.saved
+            ? 'Conta criada e pontuação salva.'
+            : 'Conta criada e login realizado com sucesso.',
+        });
     }
 
     return result;
   };
 
   const logout = async () => {
-    await signOut();
+    const result = await signOut();
+    if (result?.error) return result;
+
     setSession(null);
     setProfile(null);
     setPendingScore(null);
+    setPendingScoreError(null);
+    setAuthError(null);
+    setAuthNotice(null);
+    return result;
   };
 
   const registerScore = async (scoreValue) => {
@@ -107,8 +189,12 @@ export function AuthProvider({ children }) {
     session,
     profile,
     pendingScore,
+    pendingScoreError,
     setPendingScore,
     loading,
+    authError,
+    authNotice,
+    clearAuthNotice,
     login,
     register,
     logout,

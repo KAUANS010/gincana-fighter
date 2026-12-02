@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 export function useGameFlow() {
@@ -17,6 +17,23 @@ export function useGameFlow() {
   const [selectedStage, setSelectedStage] = useState(null);
   const versusStartedRef = useRef(false);
   const gameTransitionStartedRef = useRef(false);
+
+  const resumeSelectionAfterAuth = useCallback((winner) => {
+    setFixedWinner(winner);
+    setTransitioningToSelection(false);
+    setTransitioningToGame(false);
+    versusStartedRef.current = false;
+    gameTransitionStartedRef.current = false;
+
+    const selectionMusic = selectionMusicRef.current;
+    if (selectionMusic?.paused) {
+      selectionMusic.currentTime = 0;
+      selectionMusic.volume = 0.35;
+      selectionMusic.play().catch((error) => {
+        console.error('Erro ao reproduzir música de seleção:', error);
+      });
+    }
+  }, []);
 
   const startVideo = () => {
     const video = videoRef.current;
@@ -161,6 +178,7 @@ export function useGameFlow() {
     fixedWinner,
     introPhase,
     returnToMenu,
+    resumeSelectionAfterAuth,
     selectionMusicRef,
     showMenu,
     startCharacterSelect,

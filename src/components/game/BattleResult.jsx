@@ -6,6 +6,7 @@ export function BattleResult({
   onLeaveRevenge,
   onChooseRevenge,
   onReturnToMenu,
+  scorePromptIntent,
 }) {
   if (
     phase === 'transition-to-victory'
@@ -39,22 +40,32 @@ export function BattleResult({
     );
   }
 
-  if (phase === 'revenge' || phase === 'revenge-selected') {
+  if (
+    phase === 'revenge'
+    || phase === 'revenge-selected'
+    || phase === 'score-prompt'
+  ) {
+    const showDefeatedPose = phase === 'revenge'
+      || (phase === 'score-prompt' && scorePromptIntent !== 'revenge');
+
     return (
-      <section className="fight-result-backdrop revenge-screen" aria-label="Tela de revanche">
+      <section
+        className="fight-result-backdrop revenge-screen"
+        aria-label={phase === 'score-prompt' ? 'Decisão sobre a pontuação' : 'Tela de revanche'}
+      >
         <video
           ref={videoRef}
           className="revenge-background-video"
           src="/assets/videos/CONTAGEM-REGRESSIVA.mp4"
           playsInline
           preload="auto"
-          onEnded={onLeaveRevenge}
+          onEnded={phase === 'revenge' ? onLeaveRevenge : undefined}
         />
         {loserCharacter && (
           <img
             className="result-fighter revenge-fighter"
-            src={`/assets/personagens/${loserCharacter}/${phase === 'revenge' ? '21-derrota' : '22-revanche'}.png`}
-            alt={phase === 'revenge' ? 'Personagem derrotado' : 'Personagem pronto para a revanche'}
+            src={`/assets/personagens/${loserCharacter}/${showDefeatedPose ? '21-derrota' : '22-revanche'}.png`}
+            alt={showDefeatedPose ? 'Personagem derrotado' : 'Personagem pronto para a revanche'}
             draggable="false"
           />
         )}
@@ -68,13 +79,15 @@ export function BattleResult({
             <span>CLIQUE PARA REVANCHE</span>
           </button>
         )}
-        <button
-          type="button"
-          className="revenge-menu-button"
-          onClick={onReturnToMenu}
-        >
-          Voltar ao menu
-        </button>
+        {phase !== 'score-prompt' && (
+          <button
+            type="button"
+            className="revenge-menu-button"
+            onClick={onReturnToMenu}
+          >
+            Voltar ao menu
+          </button>
+        )}
       </section>
     );
   }

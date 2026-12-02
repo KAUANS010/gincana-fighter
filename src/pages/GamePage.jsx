@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../context/useAuth';
 import {
   CAMERA_MARGIN,
@@ -157,7 +158,7 @@ function getJumpCameraOffset(fighter, now) {
 }
 
 export function GamePage({ characters, stage, onReturnToMenu, onStartRematch }) {
-  const { registerScore } = useAuth();
+  const { registerScore, pendingScore, session } = useAuth();
   const viewportRef = useRef(null);
   const stageMusicRef = useRef(null);
   const punchSoundRef = useRef(null);
@@ -182,6 +183,7 @@ export function GamePage({ characters, stage, onReturnToMenu, onStartRematch }) 
   const [roundNumber, setRoundNumber] = useState(1);
   const [roundWins, setRoundWins] = useState({ player1: 0, player2: 0 });
   const [matchWinner, setMatchWinner] = useState(null);
+  const [scorePromptIntent, setScorePromptIntent] = useState(null);
   const revengeVideoRef = useRef(null);
   const rematchStartedRef = useRef(false);
   const revengeSelectedRef = useRef(false);
@@ -299,9 +301,50 @@ export function GamePage({ characters, stage, onReturnToMenu, onStartRematch }) 
   }, [matchWinner, onStartRematch, winnerCharacter]);
   const leaveRevenge = useCallback(() => {
     if (rematchStartedRef.current) return;
+
+    if (pendingScore && !session) {
+      setScorePromptIntent('new-match');
+      setResultPhase('score-prompt');
+      return;
+    }
+
     rematchStartedRef.current = true;
     onStartRematch(null);
-  }, [onStartRematch]);
+  }, [onStartRematch, pendingScore, session]);
+
+  const leaveForMenu = useCallback(() => {
+    if (rematchStartedRef.current) return;
+
+    if (pendingScore && !session) {
+      setScorePromptIntent('menu');
+      setResultPhase('score-prompt');
+      return;
+    }
+
+    rematchStartedRef.current = true;
+    onReturnToMenu();
+  }, [onReturnToMenu, pendingScore, session]);
+
+  const continueWithoutLogin = useCallback(() => {
+    if (!scorePromptIntent) return;
+
+    const intendedAction = scorePromptIntent;
+    setScorePromptIntent(null);
+
+    if (intendedAction === 'revenge') {
+      setResultPhase('revenge-selected');
+      return;
+    }
+
+    rematchStartedRef.current = true;
+    if (intendedAction === 'menu') {
+      onReturnToMenu();
+      return;
+    }
+
+    onStartRematch(null);
+  }, [onReturnToMenu, onStartRematch, scorePromptIntent]);
+
   const chooseRevenge = useCallback(() => {
     if (rematchStartedRef.current || revengeSelectedRef.current) return;
     revengeSelectedRef.current = true;
@@ -315,8 +358,14 @@ export function GamePage({ characters, stage, onReturnToMenu, onStartRematch }) 
         console.error('Erro ao reproduzir o som de revanche:', error);
       });
     }
+    if (pendingScore && !session) {
+      setScorePromptIntent('revenge');
+      setResultPhase('score-prompt');
+      return;
+    }
+
     setResultPhase('revenge-selected');
-  }, [loserCharacter]);
+  }, [loserCharacter, pendingScore, session]);
 
   useEffect(() => {
     if (status !== 'finished' || resultPhase !== 'fight') return undefined;
@@ -367,14 +416,14 @@ export function GamePage({ characters, stage, onReturnToMenu, onStartRematch }) 
   }, [resultPhase]);
 
   useEffect(() => {
-    if (resultPhase !== 'revenge-selected') return undefined;
+    if (resultPhase !== 'revenge-selected' || scorePromptIntent) return undefined;
 
     const timeout = window.setTimeout(
       () => setResultPhase('transition-to-selection'),
       5000,
     );
     return () => window.clearTimeout(timeout);
-  }, [resultPhase]);
+  }, [resultPhase, scorePromptIntent]);
 
   useEffect(() => {
     if (resultPhase !== 'transition-to-selection') return undefined;
@@ -521,6 +570,12 @@ export function GamePage({ characters, stage, onReturnToMenu, onStartRematch }) 
     height: `${ARENA_HEIGHT}px`,
     transform: `translate3d(${-cameraX * scale}px, ${letterboxY - cameraY * scale}px, 0) scale(${scale})`,
   };
+  const authReturnState = {
+    returnTo: scorePromptIntent === 'menu' ? '/menu' : '/selecao',
+    fixedWinner: scorePromptIntent === 'revenge' && matchWinner
+      ? { playerId: matchWinner, character: winnerCharacter }
+      : null,
+  };
 
   return (
     <section className="fight-screen" aria-label="Arena de luta">
@@ -600,8 +655,29 @@ export function GamePage({ characters, stage, onReturnToMenu, onStartRematch }) 
           videoRef={revengeVideoRef}
           onLeaveRevenge={leaveRevenge}
           onChooseRevenge={chooseRevenge}
-          onReturnToMenu={onReturnToMenu}
+          onReturnToMenu={leaveForMenu}
+          scorePromptIntent={scorePromptIntent}
         />
+      )}
+      {scorePromptIntent && pendingScore && !session && (
+        <aside className="guest-score-prompt" aria-label="Salvar pontuação">
+          <p className="guest-score-prompt-title">Você está jogando como convidado</p>
+          <p>
+            Entre ou crie uma conta para salvar seus{' '}
+            <strong>{pendingScore.toLocaleString('pt-BR')} pontos</strong> no ranking.
+          </p>
+          <div className="guest-score-prompt-actions">
+            <Link to="/login" state={authReturnState}>Entrar para salvar</Link>
+            <Link to="/cadastro" state={authReturnState}>Criar conta</Link>
+          </div>
+          <button type="button" onClick={continueWithoutLogin}>
+            {scorePromptIntent === 'revenge'
+              ? 'Continuar revanche sem login'
+              : scorePromptIntent === 'menu'
+                ? 'Voltar ao menu sem login'
+                : 'Continuar jogando sem login'}
+          </button>
+        </aside>
       )}
     </section>
   );

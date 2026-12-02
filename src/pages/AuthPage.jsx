@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { z } from 'zod';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/useAuth';
 import './AuthPage.css';
 
@@ -15,8 +15,32 @@ const registerSchema = z.object({
   password: z.string().min(6, 'A senha deve ter pelo menos 6 caracteres.'),
 });
 
+function getPostAuthDestination(state) {
+  if (state?.returnTo === '/menu') {
+    return { path: '/menu' };
+  }
+
+  if (state?.returnTo === '/selecao') {
+    const winner = state.fixedWinner;
+    const validWinner = (
+      (winner?.playerId === 'player1' || winner?.playerId === 'player2')
+      && (winner.character === 'boto' || winner.character === 'lobisomem')
+    )
+      ? { playerId: winner.playerId, character: winner.character }
+      : null;
+
+    return {
+      path: '/selecao',
+      state: { resumeAfterAuth: true, fixedWinner: validWinner },
+    };
+  }
+
+  return { path: '/perfil' };
+}
+
 export function LoginPage() {
   const { login } = useAuth();
+  const location = useLocation();
   const navigate = useNavigate();
   const [form, setForm] = useState({ email: '', password: '' });
   const [errors, setErrors] = useState({});
@@ -44,7 +68,8 @@ export function LoginPage() {
       return;
     }
 
-    navigate('/perfil');
+    const destination = getPostAuthDestination(location.state);
+    navigate(destination.path, { replace: true, state: destination.state });
   };
 
   return (
@@ -94,7 +119,7 @@ export function LoginPage() {
           Entrar
         </button>
 
-        <Link to="/cadastro" className="text-link">
+        <Link to="/cadastro" state={location.state} className="text-link">
           Ainda não tem conta? <strong>Criar uma conta</strong>
         </Link>
         <Link to="/menu" className="text-link">Voltar ao menu</Link>
@@ -105,6 +130,7 @@ export function LoginPage() {
 
 export function RegisterPage() {
   const { register } = useAuth();
+  const location = useLocation();
   const navigate = useNavigate();
   const [form, setForm] = useState({ displayName: '', email: '', password: '' });
   const [errors, setErrors] = useState({});
@@ -148,7 +174,8 @@ export function RegisterPage() {
       return;
     }
 
-    navigate('/perfil');
+    const destination = getPostAuthDestination(location.state);
+    navigate(destination.path, { replace: true, state: destination.state });
   };
 
   return (
@@ -220,7 +247,7 @@ export function RegisterPage() {
           Cadastrar
         </button>
 
-        <Link to="/login" className="text-link">
+        <Link to="/login" state={location.state} className="text-link">
           Já tem uma conta? <strong>Entrar</strong>
         </Link>
         <Link to="/menu" className="text-link">Voltar ao menu</Link>

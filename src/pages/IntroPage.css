@@ -1,17 +1,111 @@
 /* VÍDEO INICIAL */
 
 .intro-screen {
+  position: relative;
   width: 100%;
   height: 100%;
+  overflow: hidden;
 }
 
 .video-inicio {
   position: absolute;
   inset: 0;
+  z-index: 0;
   width: 100%;
   height: 100%;
   object-fit: contain;
   cursor: pointer;
+}
+
+.public-landing {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  padding: clamp(20px, 5vw, 64px);
+  background:
+    radial-gradient(ellipse at 70% 45%, rgba(107, 30, 12, 0.3), transparent 55%),
+    linear-gradient(115deg, rgba(4, 8, 24, 0.96), rgba(11, 14, 33, 0.78));
+  color: #fff4c2;
+  font-family: "Courier New", monospace;
+}
+
+.public-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.public-brand {
+  color: #ffe66b;
+  font-family: Impact, "Arial Black", sans-serif;
+  font-size: clamp(22px, 3vw, 32px);
+  letter-spacing: 0.04em;
+  text-decoration: none;
+  text-shadow: 2px 2px 0 #841c17;
+}
+
+.public-nav {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  flex-wrap: wrap;
+  color: #fff4c2;
+  font-size: 0.9rem;
+}
+
+.public-link {
+  padding: 10px 14px;
+  border: 1px solid rgba(255, 230, 107, 0.65);
+  color: #fff4c2;
+  text-decoration: none;
+}
+
+.public-link:hover,
+.public-link:focus-visible {
+  background: rgba(255, 230, 107, 0.14);
+  outline: 2px solid #ffe66b;
+  outline-offset: 2px;
+}
+
+.public-link-primary {
+  border-color: #ffe66b;
+  background: #8d2117;
+}
+
+.intro-copy {
+  width: min(100%, 720px);
+  margin: auto 0;
+  padding: 0 0 clamp(80px, 13vh, 130px);
+}
+
+.intro-eyebrow {
+  margin-bottom: 14px;
+  color: #ff7654;
+  font-size: clamp(13px, 1.5vw, 17px);
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.intro-copy h1 {
+  margin-bottom: 18px;
+  color: #ffe66b;
+  font-family: Impact, "Arial Black", sans-serif;
+  font-size: clamp(38px, 7vw, 76px);
+  letter-spacing: 0.025em;
+  line-height: 1.04;
+  text-shadow: 4px 4px 0 #841c17;
+}
+
+.intro-copy > p:last-child {
+  max-width: 580px;
+  color: #e1e9ed;
+  font-size: clamp(16px, 2vw, 20px);
+  line-height: 1.6;
 }
 
 /* BOTÃO DE INICIALIZAÇÃO */
@@ -124,5 +218,20 @@
       0 5px 0 #4a0803,
       0 0 23px rgba(255, 195, 65, 0.9),
       inset 0 2px 5px rgba(255, 255, 255, 0.35);
+  }
+}
+
+@media (max-width: 600px) {
+  .public-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .public-nav {
+    justify-content: flex-start;
+  }
+
+  .intro-copy {
+    padding-bottom: 90px;
   }
 }
